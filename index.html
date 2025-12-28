@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pure Touch - Elite Grooming Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #080808; color: #a1a1aa; margin: 0; }
+        .font-serif { font-family: 'Playfair Display', serif; }
+        .animate-fade-in { animation: fadeIn 0.8s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #080808; }
+        ::-webkit-scrollbar-thumb { background: #1a1a1a; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const SERVICES = [
+            { id: 's1', name: 'The Royal Signature', price: 150, duration: '75 min' },
+            { id: 's2', name: 'Beard Architecture', price: 80, duration: '45 min' },
+            { id: 's3', name: 'Executive Color Tech', price: 220, duration: '120 min' },
+            { id: 's4', name: 'Skin Revival Ritual', price: 110, duration: '60 min' },
+        ];
+
+        const STAFF = [
+            { id: 1, name: 'Marco "The Blade"', role: 'Master Barber', exp: '15 Years', img: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&q=80&w=400' },
+            { id: 2, name: 'Elena Vance', role: 'Stylist & Colorist', exp: '10 Years', img: 'https://images.unsplash.com/photo-1595152772835-219674b2a8a6?auto=format&fit=crop&q=80&w=400' },
+            { id: 3, name: 'Julian Rossi', role: 'Skin Specialist', exp: '8 Years', img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400' }
+        ];
+
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const iconRef = useRef(null);
+            useEffect(() => {
+                if (window.lucide && iconRef.current) {
+                    window.lucide.createIcons({
+                        icons: { [name]: window.lucide.icons[name] },
+                        nameAttr: 'data-lucide',
+                        attrs: {
+                            class: className,
+                            style: `width: ${size}px; height: ${size}px; display: inline-block;`
+                        }
+                    });
+                }
+            }, [name, size, className]);
+            return <span ref={iconRef} data-lucide={name}></span>;
+        };
+
+        function App() {
+            const [view, setView] = useState('home');
+            const [bookings, setBookings] = useState([]);
+            const [adminPass, setAdminPass] = useState('');
+            const [isAdmin, setIsAdmin] = useState(false);
+            const [form, setForm] = useState({ name: '', phone: '', service: 'The Royal Signature', date: '', time: '' });
+            const [searchPhone, setSearchPhone] = useState('');
+            const [userBookings, setUserBookings] = useState([]);
+
+            useEffect(() => {
+                try {
+                    const saved = localStorage.getItem('pure_touch_bookings');
+                    if (saved) setBookings(JSON.parse(saved));
+                } catch (e) { console.error("Storage error", e); }
+            }, []);
+
+            const saveBooking = (e) => {
+                e.preventDefault();
+                const newBooking = { ...form, id: Date.now(), status: 'pending', timestamp: new Date().toLocaleString() };
+                const updated = [newBooking, ...bookings];
+                setBookings(updated);
+                localStorage.setItem('pure_touch_bookings', JSON.stringify(updated));
+                setView('success');
+            };
+
+            const checkStatus = () => {
+                const filtered = bookings.filter(b => b.phone === searchPhone);
+                setUserBookings(filtered);
+                setView('status-result');
+            };
+
+            const updateStatus = (id, status) => {
+                const updated = bookings.map(b => b.id === id ? { ...b, status } : b);
+                setBookings(updated);
+                localStorage.setItem('pure_touch_bookings', JSON.stringify(updated));
+            };
+
+            const Navbar = () => (
+                <nav className="fixed top-0 w-full z-50 px-6 py-6 flex justify-between items-center bg-black/80 backdrop-blur-lg border-b border-white/5">
+                    <div onClick={() => setView('home')} className="flex items-center gap-3 cursor-pointer">
+                        <div className="w-10 h-10 border border-yellow-600 rounded-full flex items-center justify-center bg-black">
+                            <Icon name="scissors" className="text-yellow-600" size={18} />
+                        </div>
+                        <h1 className="text-lg font-serif text-white font-bold tracking-[0.2em]">PURE TOUCH</h1>
+                    </div>
+                    <div className="hidden md:flex gap-8 text-[10px] uppercase font-bold tracking-widest items-center text-zinc-500">
+                        <button onClick={() => setView('home')} className="hover:text-yellow-600 transition">Home</button>
+                        <button onClick={() => setView('check-status')} className="hover:text-yellow-600 transition">My Status</button>
+                        <button onClick={() => setView('admin-login')} className="text-zinc-700">Staff</button>
+                        <button onClick={() => setView('booking')} className="bg-yellow-600 text-black px-6 py-2 rounded-full hover:bg-white transition">Book</button>
+                    </div>
+                </nav>
+            );
+
+            const renderContent = () => {
+                switch(view) {
+                    case 'home':
+                        return (
+                            <div className="bg-black">
+                                {/* Hero */}
+                                <section className="h-[90vh] flex items-center px-6 md:px-24 relative overflow-hidden bg-black text-center md:text-left border-b border-white/5">
+                                    <div className="absolute inset-0 opacity-40 grayscale">
+                                        <img src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&q=80&w=1920" className="w-full h-full object-cover" />
+                                    </div>
+                                    <div className="relative z-10 max-w-4xl space-y-6 mx-auto md:mx-0">
+                                        <h1 className="text-6xl md:text-8xl font-serif text-white italic leading-tight">Grooming <br/> Redefined.</h1>
+                                        <div className="flex flex-col md:flex-row gap-4 justify-center md:justify-start">
+                                            <button onClick={() => setView('booking')} className="bg-white text-black px-10 py-4 rounded-full font-bold uppercase text-[10px] tracking-widest hover:bg-yellow-600 transition">Book Ritual</button>
+                                            <button onClick={() => setView('check-status')} className="border border-white/20 text-white px-10 py-4 rounded-full font-bold uppercase text-[10px] tracking-widest hover:bg-white/10 transition">Check My Status</button>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* Staff Section - Added as per request */}
+                                <section className="py-32 px-6 max-w-7xl mx-auto">
+                                    <div className="text-center mb-16">
+                                        <h2 className="text-4xl font-serif text-white italic mb-2">Meet the Artisans</h2>
+                                        <p className="text-[10px] uppercase tracking-[0.4em] text-yellow-600 font-bold">Our Master Grooming Team</p>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+                                        {STAFF.map(person => (
+                                            <div key={person.id} className="group">
+                                                <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] border border-white/5 mb-6">
+                                                    <img src={person.img} className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition duration-700" alt={person.name} />
+                                                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-60"></div>
+                                                    <div className="absolute bottom-6 left-6">
+                                                        <p className="text-white font-serif italic text-2xl">{person.name}</p>
+                                                        <p className="text-[9px] uppercase tracking-widest text-yellow-600 font-bold">{person.role}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="px-2 flex justify-between items-center text-[10px] font-bold uppercase tracking-widest text-zinc-600">
+                                                    <span>Experience</span>
+                                                    <span className="text-zinc-400">{person.exp}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+
+                                {/* Footer Placeholder */}
+                                <footer className="py-20 border-t border-white/5 text-center">
+                                    <p className="text-[10px] uppercase tracking-widest text-zinc-700 font-bold">© 2025 Pure Touch Elite • Beverly Hills</p>
+                                </footer>
+                            </div>
+                        );
+                    case 'check-status':
+                        return (
+                            <div className="pt-40 px-6 text-center h-screen bg-black">
+                                <div className="max-w-md mx-auto bg-[#0c0c0c] border border-white/5 p-12 rounded-[3rem]">
+                                    <Icon name="search" size={40} className="text-yellow-600 mb-6" />
+                                    <h2 className="text-3xl font-serif text-white italic mb-4">Track Appointment</h2>
+                                    <p className="text-xs text-zinc-500 mb-8">Enter phone number used during booking</p>
+                                    <input placeholder="Phone Number" className="w-full bg-black border border-white/10 p-4 rounded-xl text-white mb-4 outline-none text-center" value={searchPhone} onChange={e => setSearchPhone(e.target.value)} />
+                                    <button onClick={checkStatus} className="w-full bg-white text-black py-4 rounded-xl font-bold uppercase text-[10px] tracking-widest">View Results</button>
+                                </div>
+                            </div>
+                        );
+                    case 'status-result':
+                        return (
+                            <div className="pt-40 px-6 min-h-screen bg-black">
+                                <div className="max-w-2xl mx-auto">
+                                    <h2 className="text-3xl font-serif text-white italic text-center mb-10">Your Reservations</h2>
+                                    <div className="space-y-4">
+                                        {userBookings.map(b => (
+                                            <div key={b.id} className="bg-[#0c0c0c] border border-white/5 p-6 rounded-2xl flex justify-between items-center">
+                                                <div>
+                                                    <p className="text-white font-bold">{b.service}</p>
+                                                    <p className="text-[10px] text-zinc-500 uppercase tracking-widest">{b.date} • {b.time}</p>
+                                                </div>
+                                                <div className={`px-4 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
+                                                    b.status === 'confirmed' ? 'bg-green-500/10 text-green-500' : 
+                                                    b.status === 'cancelled' ? 'bg-red-500/10 text-red-500' : 'bg-yellow-500/10 text-yellow-500'
+                                                }`}>
+                                                    {b.status}
+                                                </div>
+                                            </div>
+                                        ))}
+                                        {userBookings.length === 0 && <p className="text-center text-zinc-600 italic">No bookings found.</p>}
+                                    </div>
+                                    <button onClick={() => setView('home')} className="mt-12 block mx-auto text-[10px] uppercase font-bold text-zinc-500 hover:text-white">Back to Home</button>
+                                </div>
+                            </div>
+                        );
+                    case 'booking':
+                        return (
+                            <div className="pt-32 pb-20 px-6 min-h-screen bg-black">
+                                <div className="max-w-xl mx-auto bg-[#0c0c0c] border border-white/5 p-10 rounded-[2.5rem]">
+                                    <h2 className="text-3xl font-serif text-white italic text-center mb-8">New Ritual</h2>
+                                    <form onSubmit={saveBooking} className="space-y-6">
+                                        <input required placeholder="Full Name" className="w-full bg-black border border-white/10 p-4 rounded-xl text-white outline-none" value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
+                                        <input required placeholder="Phone Number" className="w-full bg-black border border-white/10 p-4 rounded-xl text-white outline-none" value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
+                                        <select className="w-full bg-black border border-white/10 p-4 rounded-xl text-white outline-none appearance-none" value={form.service} onChange={e => setForm({...form, service: e.target.value})}>
+                                            {SERVICES.map(s => <option key={s.id} value={s.name}>{s.name} - ${s.price}</option>)}
+                                        </select>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <input required type="date" className="bg-black border border-white/10 p-4 rounded-xl text-white outline-none" value={form.date} onChange={e => setForm({...form, date: e.target.value})} />
+                                            <input required type="time" className="bg-black border border-white/10 p-4 rounded-xl text-white outline-none" value={form.time} onChange={e => setForm({...form, time: e.target.value})} />
+                                        </div>
+                                        <button type="submit" className="w-full bg-yellow-600 text-black py-4 rounded-xl font-bold uppercase text-[10px] tracking-widest hover:bg-white transition">Book Now</button>
+                                    </form>
+                                </div>
+                            </div>
+                        );
+                    case 'success':
+                        return (
+                            <div className="h-screen flex items-center justify-center p-6 text-center bg-black">
+                                <div className="space-y-6">
+                                    <Icon name="check-circle" size={60} className="text-green-500 mx-auto" />
+                                    <h2 className="text-4xl font-serif text-white italic">Reserved!</h2>
+                                    <p className="text-zinc-500 max-w-sm">Use your phone number in "My Status" to track your appointment.</p>
+                                    <button onClick={() => setView('home')} className="bg-white text-black px-8 py-3 rounded-full font-bold uppercase text-[10px]">Home</button>
+                                </div>
+                            </div>
+                        );
+                    case 'admin-login':
+                        return (
+                            <div className="h-screen flex items-center justify-center p-6 bg-black">
+                                <div className="max-w-sm w-full bg-[#0c0c0c] border border-white/5 p-12 rounded-[2.5rem] text-center shadow-2xl">
+                                    <Icon name="shield" size={40} className="text-yellow-600 mx-auto mb-6" />
+                                    <h2 className="text-2xl font-serif text-white italic mb-6">Staff Only</h2>
+                                    <input type="password" placeholder="Passcode (7055)" className="w-full bg-black border border-white/10 p-4 rounded-xl mb-4 text-center text-white" value={adminPass} onChange={e => setAdminPass(e.target.value)} />
+                                    <button onClick={() => adminPass === '7055' ? setIsAdmin(true) : alert('Wrong Code!')} className="w-full bg-yellow-600 text-black py-4 rounded-xl font-bold uppercase text-[10px]">Login</button>
+                                    <button onClick={() => setView('home')} className="mt-4 text-[10px] text-zinc-600 uppercase">Back</button>
+                                </div>
+                            </div>
+                        );
+                    default: return null;
+                }
+            }
+
+            return (
+                <div className="animate-fade-in">
+                    <Navbar />
+                    {renderContent()}
+                    {isAdmin && (
+                        <div className="fixed inset-0 bg-black z-[100] overflow-y-auto p-10">
+                            <div className="max-w-6xl mx-auto">
+                                <div className="flex justify-between items-center mb-12">
+                                    <h2 className="text-4xl font-serif text-white italic">Admin Feed</h2>
+                                    <button onClick={() => setIsAdmin(false)} className="text-red-500 font-bold uppercase text-[10px]">Exit Portal</button>
+                                </div>
+                                <div className="space-y-4">
+                                    {bookings.map(b => (
+                                        <div key={b.id} className="bg-[#0c0c0c] border border-white/5 p-6 rounded-2xl flex justify-between items-center">
+                                            <div className="flex items-center gap-6">
+                                                <div className="w-12 h-12 bg-zinc-900 rounded-full flex items-center justify-center text-yellow-600 font-serif font-bold italic">{b.name[0]}</div>
+                                                <div>
+                                                    <p className="text-white font-bold">{b.name} <span className="text-zinc-600 font-normal text-xs">({b.phone})</span></p>
+                                                    <p className="text-[10px] text-zinc-500 uppercase tracking-widest">{b.service} • {b.date} at {b.time}</p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-4">
+                                                <select value={b.status} onChange={(e) => updateStatus(b.id, e.target.value)} className="bg-black border border-white/10 text-[10px] uppercase font-bold p-2 rounded text-yellow-600 outline-none">
+                                                    <option value="pending">Pending</option>
+                                                    <option value="confirmed">Confirmed</option>
+                                                    <option value="cancelled">Cancelled</option>
+                                                </select>
+                                                <button onClick={() => {
+                                                    const updated = bookings.filter(item => item.id !== b.id);
+                                                    setBookings(updated);
+                                                    localStorage.setItem('pure_touch_bookings', JSON.stringify(updated));
+                                                }} className="text-red-900/40 hover:text-red-500"><Icon name="trash-2" size={16} /></button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {bookings.length === 0 && <p className="text-center p-20 text-zinc-700">No bookings yet.</p>}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
